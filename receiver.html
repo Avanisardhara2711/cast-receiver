@@ -144,6 +144,38 @@
       }
     );
 
+    const CUSTOM_NS = 'urn:x-cast:com.casttosharetv.yt';
+    let ytProgressTimer = null;
+
+    function startYTProgressTimer() {
+      if (ytProgressTimer) clearInterval(ytProgressTimer);
+      ytProgressTimer = setInterval(() => {
+        if (ytContainer.style.display === 'block' && ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getDuration) {
+          const currentTime = ytPlayer.getCurrentTime() || 0;
+          const duration = ytPlayer.getDuration() || 0;
+          context.sendCustomMessage(CUSTOM_NS, undefined, JSON.stringify({ currentTime, duration }));
+        }
+      }, 1000);
+    }
+
+    context.addCustomMessageListener(CUSTOM_NS, (customEvent) => {
+      try {
+        const data = typeof customEvent.data === 'string' ? JSON.parse(customEvent.data) : customEvent.data;
+        if (!ytPlayer) return;
+        if (data.action === 'seek' && typeof data.time === 'number') {
+          ytPlayer.seekTo(data.time, true);
+        } else if (data.action === 'seekBy' && typeof data.delta === 'number') {
+          const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+          ytPlayer.seekTo(Math.max(0, cur + data.delta), true);
+        } else if (data.action === 'rate' && typeof data.value === 'number') {
+          ytPlayer.setPlaybackRate(data.value);
+        } else if (data.action === 'quality' && typeof data.value === 'string') {
+          if (ytPlayer.setPlaybackQuality) ytPlayer.setPlaybackQuality(data.value);
+        }
+      } catch (e) {}
+    });
+
+    startYTProgressTimer();
     context.start();
   </script>
 </body>
