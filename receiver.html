@@ -46,6 +46,7 @@
     const ytContainer = document.getElementById('ytContainer');
     let ytPlayer = null;
     let pendingVideoId = null;
+    let currentVideoId = null;
 
     function showOnly(mode) {
       mediaPlayer.style.display = mode === 'media' ? 'block' : 'none';
@@ -60,6 +61,7 @@
     }
 
     function playYouTube(videoId) {
+      currentVideoId = videoId;
       showOnly('youtube');
       if (typeof YT === 'undefined' || !YT.Player) {
         pendingVideoId = videoId;
@@ -74,7 +76,12 @@
           videoId: videoId,
           playerVars: { autoplay: 1, controls: 1, rel: 0, fs: 1 },
           events: {
-            onReady: (e) => e.target.playVideo()
+            onReady: (e) => {
+              e.target.playVideo();
+              setTimeout(sendYTProgress, 800);
+            },
+            onStateChange: () => setTimeout(sendYTProgress, 300),
+            onPlaybackQualityChange: () => sendYTProgress()
           }
         });
       }
@@ -151,8 +158,15 @@
       if (ytContainer.style.display === 'block' && ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getDuration) {
         const currentTime = ytPlayer.getCurrentTime() || 0;
         const duration = ytPlayer.getDuration() || 0;
+        const qualities = ytPlayer.getAvailableQualityLevels ? ytPlayer.getAvailableQualityLevels() : [];
+        const currentQuality = ytPlayer.getPlaybackQuality ? ytPlayer.getPlaybackQuality() : '';
         try {
-          context.sendCustomMessage(CUSTOM_NS, undefined, { currentTime, duration });
+          context.sendCustomMessage(CUSTOM_NS, undefined, {
+            currentTime,
+            duration,
+            qualities,
+            currentQuality
+          });
         } catch (e) {}
       }
     }
@@ -182,7 +196,24 @@
         } else if (data.action === 'rate' && typeof data.value === 'number') {
           ytPlayer.setPlaybackRate(data.value);
         } else if (data.action === 'quality' && typeof data.value === 'string') {
-          if (ytPlayer.setPlaybackQuality) ytPlayer.setPlaybackQuality(data.value);
+          const q = data.value;
+          if (ytPlayer.setPlaybackQualityRange) {
+            if (q === 'default' || q === 'auto') {
+              ytPlayer.setPlaybackQualityRange('tiny', 'highres');
+            } else {
+              ytPlayer.setPlaybackQualityRange(q, q);
+            }
+          }
+          if (ytPlayer.setPlaybackQuality) ytPlayer.setPlaybackQuality(q);
+          if (ytPlayer.loadVideoById && currentVideoId) {
+            const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+            ytPlayer.loadVideoById({
+              videoId: currentVideoId,
+              startSeconds: cur,
+              suggestedQuality: q
+            });
+          }
+          setTimeout(sendYTProgress, 800);
         }
       } catch (e) {}
     });
