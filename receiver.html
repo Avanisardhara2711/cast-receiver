@@ -152,7 +152,7 @@
         const currentTime = ytPlayer.getCurrentTime() || 0;
         const duration = ytPlayer.getDuration() || 0;
         try {
-          context.sendCustomMessage(CUSTOM_NS, undefined, JSON.stringify({ currentTime, duration }));
+          context.sendCustomMessage(CUSTOM_NS, undefined, { currentTime, duration });
         } catch (e) {}
       }
     }
@@ -188,12 +188,13 @@
     });
 
     startYTProgressTimer();
-    const castOptions = new cast.framework.CastReceiverOptions();
-    castOptions.disableIdleTimeout = true;
-    castOptions.customNamespaces = Object.assign({}, castOptions.customNamespaces, {
-      [CUSTOM_NS]: cast.framework.system.MessageType.STRING
-    });
-    context.start(castOptions);
+    try {
+      const castOptions = new cast.framework.CastReceiverOptions();
+      castOptions.disableIdleTimeout = true;
+      context.start(castOptions);
+    } catch (e) {
+      context.start();
+    }
   </script>
 </body>
 </html>
