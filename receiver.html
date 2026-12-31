@@ -147,26 +147,38 @@
     const CUSTOM_NS = 'urn:x-cast:com.casttosharetv.yt';
     let ytProgressTimer = null;
 
+    function sendYTProgress() {
+      if (ytContainer.style.display === 'block' && ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getDuration) {
+        const currentTime = ytPlayer.getCurrentTime() || 0;
+        const duration = ytPlayer.getDuration() || 0;
+        try {
+          context.sendCustomMessage(CUSTOM_NS, undefined, JSON.stringify({ currentTime, duration }));
+        } catch (e) {}
+      }
+    }
+
     function startYTProgressTimer() {
       if (ytProgressTimer) clearInterval(ytProgressTimer);
-      ytProgressTimer = setInterval(() => {
-        if (ytContainer.style.display === 'block' && ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getDuration) {
-          const currentTime = ytPlayer.getCurrentTime() || 0;
-          const duration = ytPlayer.getDuration() || 0;
-          context.sendCustomMessage(CUSTOM_NS, undefined, JSON.stringify({ currentTime, duration }));
-        }
-      }, 1000);
+      ytProgressTimer = setInterval(sendYTProgress, 1000);
     }
 
     context.addCustomMessageListener(CUSTOM_NS, (customEvent) => {
       try {
         const data = typeof customEvent.data === 'string' ? JSON.parse(customEvent.data) : customEvent.data;
         if (!ytPlayer) return;
-        if (data.action === 'seek' && typeof data.time === 'number') {
+        if (data.action === 'pause') {
+          if (ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+        } else if (data.action === 'play') {
+          if (ytPlayer.playVideo) ytPlayer.playVideo();
+        } else if (data.action === 'stop') {
+          if (ytPlayer.stopVideo) ytPlayer.stopVideo();
+        } else if (data.action === 'seek' && typeof data.time === 'number') {
           ytPlayer.seekTo(data.time, true);
+          setTimeout(sendYTProgress, 300);
         } else if (data.action === 'seekBy' && typeof data.delta === 'number') {
           const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
           ytPlayer.seekTo(Math.max(0, cur + data.delta), true);
+          setTimeout(sendYTProgress, 300);
         } else if (data.action === 'rate' && typeof data.value === 'number') {
           ytPlayer.setPlaybackRate(data.value);
         } else if (data.action === 'quality' && typeof data.value === 'string') {
@@ -176,7 +188,12 @@
     });
 
     startYTProgressTimer();
-    context.start();
+    const castOptions = new cast.framework.CastReceiverOptions();
+    castOptions.disableIdleTimeout = true;
+    castOptions.customNamespaces = Object.assign({}, castOptions.customNamespaces, {
+      [CUSTOM_NS]: cast.framework.system.MessageType.STRING
+    });
+    context.start(castOptions);
   </script>
 </body>
 </html>
