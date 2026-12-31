@@ -111,6 +111,39 @@
       }
     );
 
+    playerManager.setMessageInterceptor(
+      cast.framework.messages.MessageType.PAUSE,
+      (req) => {
+        if (ytContainer.style.display === 'block' && ytPlayer && ytPlayer.pauseVideo) {
+          ytPlayer.pauseVideo();
+          return null;
+        }
+        return req;
+      }
+    );
+
+    playerManager.setMessageInterceptor(
+      cast.framework.messages.MessageType.PLAY,
+      (req) => {
+        if (ytContainer.style.display === 'block' && ytPlayer && ytPlayer.playVideo) {
+          ytPlayer.playVideo();
+          return null;
+        }
+        return req;
+      }
+    );
+
+    playerManager.setMessageInterceptor(
+      cast.framework.messages.MessageType.STOP,
+      (req) => {
+        if (ytContainer.style.display === 'block' && ytPlayer && ytPlayer.stopVideo) {
+          ytPlayer.stopVideo();
+          return null;
+        }
+        return req;
+      }
+    );
+
     context.start();
   </script>
 </body>
